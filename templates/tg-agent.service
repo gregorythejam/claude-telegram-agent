@@ -11,11 +11,11 @@ Type=forking
 Environment=TELEGRAM_STATE_DIR=%h/.claude/channels/telegram
 Environment=TELEGRAM_SERVICE=tg-agent
 # Рабочая папка сессии: главная папка человека, которую он открывает в VS Code
-# (общие CLAUDE.md, память и история). Если главной папки нет — та же, что папка бота.
-Environment=TELEGRAM_AGENT_WORK=%h/telegram-agent
+# (общие CLAUDE.md, память и история). Если она не ~/projects — замените пути (INSTALL.md, шаг 5).
+Environment=TELEGRAM_AGENT_WORK=%h/projects
 # Папка бота: правила.md, дела/, архив-переписки/.
-Environment=TELEGRAM_AGENT_DIR=%h/telegram-agent
-Environment=TELEGRAM_ARCHIVE_DIR=%h/telegram-agent/архив-переписки
+Environment=TELEGRAM_AGENT_DIR=%h/projects/telegram-agent
+Environment=TELEGRAM_ARCHIVE_DIR=%h/projects/telegram-agent/архив-переписки
 # Время в архиве. Поменяйте, если владелец живёт в другом часовом поясе.
 Environment=TZ=Europe/Moscow
 # Режим разрешений: auto (Claude сам решает, что безопасно) или default (спрашивает кнопками в Telegram).
