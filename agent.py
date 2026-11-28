@@ -12,8 +12,9 @@
 Настройки берутся из окружения службы бота (значения по умолчанию — как ставит INSTALL.md):
   TELEGRAM_SERVICE      имя службы и tmux-сессии          tg-agent
   TELEGRAM_STATE_DIR    папка плагина (токен, доступ)     ~/.claude/channels/telegram
-  TELEGRAM_AGENT_WORK   рабочая папка агента              ~/telegram-agent
-  TELEGRAM_ARCHIVE_DIR  архив переписки                   <рабочая папка>/архив-переписки
+  TELEGRAM_AGENT_WORK   рабочая папка сессии бота          ~/telegram-agent (или папка проектов)
+  TELEGRAM_AGENT_DIR    папка бота: правила, дела, архив   <рабочая папка>
+  TELEGRAM_ARCHIVE_DIR  архив переписки                   <папка бота>/архив-переписки
 """
 import json
 import os
@@ -31,7 +32,8 @@ H = Path.home()
 SERVICE = os.environ.get("TELEGRAM_SERVICE", "tg-agent")
 STATE = Path(os.environ.get("TELEGRAM_STATE_DIR", H / ".claude/channels/telegram"))
 WORK = Path(os.environ.get("TELEGRAM_AGENT_WORK", H / "telegram-agent"))
-ARCHIVE = Path(os.environ.get("TELEGRAM_ARCHIVE_DIR", WORK / "архив-переписки"))
+BOT_DIR = Path(os.environ.get("TELEGRAM_AGENT_DIR", WORK))
+ARCHIVE = Path(os.environ.get("TELEGRAM_ARCHIVE_DIR", BOT_DIR / "архив-переписки"))
 CLAUDE = shutil.which("claude") or str(H / ".local/bin/claude")
 LOG = H / ".local/state/telegram-agent.log"
 
@@ -346,7 +348,7 @@ REVISE = """Ты — ночной ревизор памяти Telegram-аген�
 Задача: всё важное из переписки за сутки должно лежать в файлах, а не только в чате. Агент может начать разговор с чистого листа и будет помнить только файлы.
 
 1. Прочитай новую переписку: {pending}
-2. Важное хранится в {work}/дела/<тема>/дело.md (одно дело на тему). Прочитай существующие дела.
+2. Важное хранится в {bot}/дела/<тема>/дело.md (одно дело на тему). Прочитай существующие дела.
 3. Найди в переписке важное, чего в делах ещё нет или что изменилось: факты, даты, суммы, имена, решения, договорённости, отправленные документы, сроки, что делать дальше. Мелочи, приветствия и технические подробности работы бота не нужны.
 4. Внеси это кратко в нужный файл. Устаревшее замени, а не оставляй рядом. Новую тему — новым делом по образцу существующих. Если сомневаешься, важно ли, — не пиши, а упомяни в отчёте.
 5. Архив переписки ({archive}) не меняй.
@@ -378,11 +380,11 @@ def revise():
     pending = ARCHIVE / ".к-ревизии.md"
     pending.write_text(text)
     os.chmod(pending, 0o600)
-    cmd = [CLAUDE, "-p", REVISE.format(pending=pending, work=WORK, archive=ARCHIVE),
+    cmd = [CLAUDE, "-p", REVISE.format(pending=pending, bot=BOT_DIR, archive=ARCHIVE),
            "--model", "sonnet", "--no-session-persistence",
            "--tools", "Read,Write,Edit,Glob,Grep", "--permission-mode", "acceptEdits",
            "--settings", '{"disableAllHooks": true}', "--strict-mcp-config", "--add-dir", str(ARCHIVE)]
-    r = subprocess.run(cmd, cwd=WORK, capture_output=True, text=True, timeout=1800)
+    r = subprocess.run(cmd, cwd=BOT_DIR, capture_output=True, text=True, timeout=1800)
     if r.returncode != 0:
         raise RuntimeError(f"ревизия не удалась: {(r.stderr or r.stdout)[-300:]}")
     (ARCHIVE / ".ревизия.json").write_text(json.dumps(st))
