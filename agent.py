@@ -12,7 +12,7 @@
 Настройки берутся из окружения службы бота (значения по умолчанию — как ставит INSTALL.md):
   TELEGRAM_SERVICE      имя службы и tmux-сессии          tg-agent
   TELEGRAM_STATE_DIR    папка плагина (токен, доступ)     ~/.claude/channels/telegram
-  TELEGRAM_AGENT_WORK   рабочая папка сессии бота          ~/telegram-agent (или папка проектов)
+  TELEGRAM_AGENT_WORK   рабочая папка сессии бота          ~/telegram-agent (или главная папка)
   TELEGRAM_AGENT_DIR    папка бота: правила, дела, архив   <рабочая папка>
   TELEGRAM_ARCHIVE_DIR  архив переписки                   <папка бота>/архив-переписки
 """

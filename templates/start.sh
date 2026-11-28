@@ -1,7 +1,7 @@
 #!/bin/bash
 # Запуск Telegram-агента (служба tg-agent: systemctl --user status tg-agent).
 # Продолжает прошлый разговор бота; после команды /new начинает новый.
-#   TELEGRAM_AGENT_WORK — рабочая папка сессии: папка проектов человека (там же он работает
+#   TELEGRAM_AGENT_WORK — рабочая папка сессии: главная папка человека (её он открывает
 #                         в VS Code, поэтому CLAUDE.md, память и история у них общие);
 #   TELEGRAM_AGENT_DIR  — папка бота: правила.md, дела/, архив-переписки/.
 WORK="${TELEGRAM_AGENT_WORK:-$HOME/telegram-agent}"

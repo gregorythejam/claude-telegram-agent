@@ -10,8 +10,8 @@ StartLimitBurst=5
 Type=forking
 Environment=TELEGRAM_STATE_DIR=%h/.claude/channels/telegram
 Environment=TELEGRAM_SERVICE=tg-agent
-# Рабочая папка сессии: папка проектов человека (общие CLAUDE.md, память и история с VS Code).
-# Если папки проектов нет — та же, что папка бота.
+# Рабочая папка сессии: главная папка человека, которую он открывает в VS Code
+# (общие CLAUDE.md, память и история). Если главной папки нет — та же, что папка бота.
 Environment=TELEGRAM_AGENT_WORK=%h/telegram-agent
 # Папка бота: правила.md, дела/, архив-переписки/.
 Environment=TELEGRAM_AGENT_DIR=%h/telegram-agent
