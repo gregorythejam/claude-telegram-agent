@@ -156,6 +156,38 @@ ARCHIVE_OUT = """        // TAG: archive — ответ бота
 
         const result =""".replace("TAG", TAG)
 
+LEGACY_RAW_DUMP = """    try {
+      mkdirSync(INBOX_DIR, { recursive: true })
+      const rawPath = join(INBOX_DIR, `${Date.now()}-${m.message_id}-raw.json`)
+      writeFileSync(rawPath, JSON.stringify(m, null, 2))
+      parts.push(`(${unknown.join(', ')}; raw json saved to inbox as ${rawPath.split('/').pop()})`)
+    } catch (err) {
+      process.stderr.write(`telegram channel: raw dump failed: ${err}\\n`)
+      parts.push(`(${unknown.join(', ')})`)
+    }
+"""
+
+RAW_DUMP = """    let note = unknown.join(', ')
+    // gate проверяет также чат и режим доступа. Вызываем его здесь только для
+    // знакомого отправителя: pairing посторонних остаётся в handleInbound.
+    if (ctx.from && loadAccess().allowFrom.includes(String(ctx.from.id)) && gate(ctx).action === 'deliver') {
+      try {
+        const raw = JSON.stringify(m, null, 2)
+        if (Buffer.byteLength(raw, 'utf8') <= 1024 * 1024) {
+          mkdirSync(INBOX_DIR, { recursive: true, mode: 0o700 })
+          const rawPath = join(INBOX_DIR, `${Date.now()}-${m.message_id}-raw.json`)
+          writeFileSync(rawPath, raw, { mode: 0o600 })
+          note += `; raw json saved to inbox as ${rawPath.split('/').pop()}`
+        } else {
+          note += '; JSON больше 1 МБ, файл пропущен'
+        }
+      } catch (err) {
+        process.stderr.write(`telegram channel: raw dump failed: ${err}\\n`)
+      }
+    }
+    parts.push(`(${note})`)
+"""
+
 FORWARDS_HANDLER = """// TAG: forwards — сообщения типов, которые плагин молча выбрасывал (опросы, платные посты,
 // истории, геоточки, новые типы вроде rich_message), доходят с кратким описанием.
 bot.on('message', async ctx => {
@@ -196,15 +228,7 @@ bot.on('message', async ctx => {
       }
     }
     for (const k of unknown) walk(m[k], 0)
-    try {
-      mkdirSync(INBOX_DIR, { recursive: true })
-      const rawPath = join(INBOX_DIR, `${Date.now()}-${m.message_id}-raw.json`)
-      writeFileSync(rawPath, JSON.stringify(m, null, 2))
-      parts.push(`(${unknown.join(', ')}; raw json saved to inbox as ${rawPath.split('/').pop()})`)
-    } catch (err) {
-      process.stderr.write(`telegram channel: raw dump failed: ${err}\\n`)
-      parts.push(`(${unknown.join(', ')})`)
-    }
+RAW_DUMP
     if (strs.length) parts.push(strs.join('\\n'))
   }
   if (parts.length === 0) parts.push(`(unsupported message: ${keys.join(', ') || 'unknown'})`)
@@ -234,7 +258,7 @@ function forwardMeta(ctx: Context): Record<string, string> {
   return out
 }
 
-type AttachmentMeta = {""".replace("TAG", TAG)
+type AttachmentMeta = {""".replace("TAG", TAG).replace("RAW_DUMP\n", RAW_DUMP)
 
 TYPING_HELPER = """// TAG: typing — «печатает…» обновляется каждые 4 с, пока Claude работает над сообщением.
 // Конец хода отмечает Stop-хук в настройках бота: touch $TELEGRAM_STATE_DIR/turn-done.
@@ -350,6 +374,7 @@ def compiles(src):
 # Маркеры остались прежними у уже установленных версий. Обновляем только
 # знакомый фрагмент, сохраняя остальные изменения в server.ts.
 UPGRADES = {
+    "forwards": (LEGACY_RAW_DUMP, RAW_DUMP),
     "new": ("if (!gated || !gated.access.allowFrom.includes(gated.senderId)) return", "if (!gated || gated.access.allowFrom[0] !== gated.senderId) return"),
     "commands": ("return !!gated && gated.access.allowFrom.includes(gated.senderId)", "return !!gated && gated.access.allowFrom[0] === gated.senderId"),
 }
