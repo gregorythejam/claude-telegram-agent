@@ -37,7 +37,7 @@ const NEW_FLAG = join(STATE_DIR, 'new-session.flag')
 
 bot.command('new', async ctx => {
   const gated = dmCommandGate(ctx)
-  if (!gated || !gated.access.allowFrom.includes(gated.senderId)) return
+  if (!gated || gated.access.allowFrom[0] !== gated.senderId) return
   const service = process.env.TELEGRAM_SERVICE
   if (!service) {
     await ctx.reply('Команда /new не настроена: не указана служба бота (TELEGRAM_SERVICE).').catch(() => {})
@@ -73,7 +73,7 @@ const AGENT_PY = process.env.TELEGRAM_AGENT_TOOL ?? join(homedir(), '.local/shar
 
 function ownerOnly(ctx: Context): boolean {
   const gated = dmCommandGate(ctx)
-  return !!gated && gated.access.allowFrom.includes(gated.senderId)
+  return !!gated && gated.access.allowFrom[0] === gated.senderId
 }
 
 function runAgent(cmd: string, timeoutMs: number): Promise<string> {
@@ -347,11 +347,28 @@ def compiles(src):
     return r.returncode == 0, (r.stderr or r.stdout)[-400:]
 
 
+# Маркеры остались прежними у уже установленных версий. Обновляем только
+# знакомый фрагмент, сохраняя остальные изменения в server.ts.
+UPGRADES = {
+    "new": ("if (!gated || !gated.access.allowFrom.includes(gated.senderId)) return", "if (!gated || gated.access.allowFrom[0] !== gated.senderId) return"),
+    "commands": ("return !!gated && gated.access.allowFrom.includes(gated.senderId)", "return !!gated && gated.access.allowFrom[0] === gated.senderId"),
+}
+
+
 def apply(text):
     report = []
     for name, title, edits in PATCHES:
         if f"{TAG}: {name}" in text:
-            report.append((name, title, "уже стоит"))
+            upgrade = UPGRADES.get(name)
+            status = "уже стоит"
+            if upgrade:
+                old, current = upgrade
+                if text.count(old) == 1 and current not in text:
+                    text = text.replace(old, current)
+                    status = "обновлена"
+                elif old in text or text.count(current) != 1:
+                    status = "НЕ ПОДОШЛА к установленной правке, проверьте server.ts"
+            report.append((name, title, status))
             continue
         if any(text.count(anchor) != 1 for anchor, _ in edits):
             report.append((name, title, "НЕ ПОДОШЛА к этой версии плагина, пропущена"))
@@ -396,6 +413,8 @@ def main():
         new, report = apply(old)
         print(f"Плагин {d.name} ({d}):")
         for name, title, status in report:
+            if args.check:
+                status = {"поставлена": "нужно поставить", "обновлена": "нужно обновить"}.get(status, status)
             print(f"  {title}: {status}")
             failed |= status.startswith("НЕ")
         if args.check or new == old:
