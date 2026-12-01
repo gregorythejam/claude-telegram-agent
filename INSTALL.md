@@ -25,7 +25,7 @@
 
 ## Шаг 0. Спросить у человека
 
-1. **Создать бота.** Объясни так: «Откройте в Telegram @BotFather, отправьте `/newbot`, придумайте имя и адрес бота (адрес должен кончаться на `bot`). BotFather пришлёт токен — длинную строку вида `123456789:AA…`. Это пароль от бота: сохраните его, но мне в чат не присылайте. На шаге с токеном я дам строку для терминала, и вы вставите его туда». Если человек всё-таки прислал токен в чат, не спорь: запиши его в `.env` (шаг 4) и посоветуй потом выпустить новый в @BotFather (`/revoke`), раз токен остался в переписке.
+1. **Создать бота.** Объясни так: «Откройте в Telegram @BotFather, отправьте `/newbot`, придумайте имя и адрес бота (адрес должен кончаться на `bot`). BotFather пришлёт токен — длинную строку вида `123456789:AA…`. Это пароль от бота: сохраните его, но мне в чат не присылайте. На шаге с токеном я дам строку для терминала, и вы вставите его туда». Если токен когда-либо попадал в чат или другую переписку, попроси владельца перевыпустить его в @BotFather командой `/revoke` и ввести новый в терминале на шаге 4.
 2. **Часовой пояс** для времени в архиве. По умолчанию Москва.
 3. **Куда установить бота.** Спроси человека, в какой папке будет работать бот, и дай рекомендацию такими словами:
 
@@ -113,7 +113,24 @@ chmod 700 ~/.claude/channels/telegram
 ```
 Проверь, что токен живой, не печатая его:
 ```bash
-T=$(cut -d= -f2- ~/.claude/channels/telegram/.env); curl -s "https://api.telegram.org/bot$T/getMe" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["ok"], d.get("result",{}).get("username"))'
+python3 - <<'PYTHON'
+import json
+import re
+from pathlib import Path
+from urllib.request import urlopen
+
+env = Path.home() / ".claude/channels/telegram/.env"
+token = next((line.split("=", 1)[1].strip() for line in env.read_text().splitlines()
+              if line.startswith("TELEGRAM_BOT_TOKEN=")), "")
+if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
+    raise SystemExit("Проверьте токен в .env.")
+try:
+    with urlopen(f"https://api.telegram.org/bot{token}/getMe", timeout=15) as response:
+        data = json.load(response)
+    print(data["ok"], data["result"]["username"])
+except (OSError, ValueError, KeyError):
+    raise SystemExit("Проверка getMe не прошла. Проверьте сеть и токен в @BotFather.") from None
+PYTHON
 ```
 
 ## Шаг 5. Служба
