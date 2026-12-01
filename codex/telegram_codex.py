@@ -1,6 +1,6 @@
 """Личный Telegram-бот для Codex CLI. Python 3.10+, Linux.
 
-  python3 telegram_codex.py setup          подключить бота: токен вводится скрыто, владелец — кто первым напишет
+  python3 telegram_codex.py setup          подключить бота: токен вводится скрыто, владелец подтверждает одноразовый код в личном чате и свой ID в терминале
   python3 telegram_codex.py                работа бота (так его запускает служба tg-codex)
   python3 telegram_codex.py send ИМЯ       отправить файл из папки отправки владельцу
 
@@ -16,6 +16,7 @@ import mimetypes
 import os
 import queue
 import re
+import secrets
 import shutil
 import signal
 import stat
@@ -416,10 +417,16 @@ def setup():
     if telegram(token, "getWebhookInfo").get("url"):
         sys.exit("У этого бота настроен webhook, им пользуется другая программа. Создайте отдельного бота.")
     print(f"Бот @{bot['username']} найден.")
-    print(f"Теперь откройте https://t.me/{bot['username']} в Telegram и напишите ему «привет». Жду 3 минуты…")
-    offset, owner = 0, None
-    deadline = time.time() + 180
-    while time.time() < deadline and not owner:
+    try:
+        last = telegram(token, "getUpdates", offset=-1, timeout=0, allowed_updates=["message"])
+    except TelegramError as exc:
+        sys.exit(f"Не удалось прочитать очередь ({exc}). Проверьте сеть и что бота опрашивает только эта программа.")
+    offset = last[-1]["update_id"] + 1 if last else 0
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    print(f"Откройте https://t.me/{bot['username']} и отправьте боту в личном чате код: {code}", flush=True)
+    owner = None
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline and owner is None:
         try:
             updates = telegram(token, "getUpdates", offset=offset, timeout=20, allowed_updates=["message"])
         except TelegramError as exc:
@@ -430,18 +437,24 @@ def setup():
         for u in updates:
             offset = u["update_id"] + 1
             m = u.get("message", {})
-            if m.get("chat", {}).get("type") == "private" and m.get("from"):
-                f = m["from"]
-                name = " ".join(x for x in (f.get("first_name"), f.get("last_name")) if x)
-                if f.get("username"):
-                    name += f" (@{f['username']})"
-                ans = input(f"Пришло сообщение от: {name}. Это вы? [д/н] ").strip().lower()
-                if ans in ("", "д", "да", "y", "yes"):
-                    owner = f["id"]
-                    break
-    if not owner:
-        sys.exit("Сообщение не пришло. Запустите настройку ещё раз и напишите боту.")
-    telegram(token, "getUpdates", offset=offset, timeout=0)   # не отвечать на «привет» повторно
+            chat = m.get("chat", {})
+            sender = m.get("from", {})
+            if (m.get("text") != code or chat.get("type") != "private"
+                    or not sender.get("id") or chat.get("id") != sender["id"]):
+                continue
+            if time.monotonic() >= deadline:
+                break
+            name = " ".join(x for x in (sender.get("first_name"), sender.get("last_name")) if x)
+            name = "".join(c if c.isprintable() else " " for c in name)
+            username = "@" + sender["username"] if sender.get("username") else "без @username"
+            print(f"Код прислал {name} ({username}), Telegram ID {sender['id']}.")
+            if input("Привязать этот аккаунт? Введите «да» для подтверждения: ").strip().lower() != "да":
+                sys.exit("Привязка отменена. Для новой попытки запустите настройку ещё раз.")
+            owner = sender["id"]
+            break
+    if owner is None:
+        sys.exit("За три минуты код не пришёл. Запустите настройку ещё раз.")
+    telegram(token, "getUpdates", offset=offset, timeout=0)   # подтвердить получение сообщения с кодом
     save(CONFIG / "token", token)
     save(CONFIG / "owner", str(owner))
     telegram(token, "sendMessage", chat_id=owner, text="✅ Готово: теперь я отвечаю только вам.")
