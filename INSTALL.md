@@ -79,9 +79,19 @@ python3 ~/.local/share/telegram-agent/patch.py
 ```bash
 B=/home/имя/projects/telegram-agent
 mkdir -p "$B/дела" "$B/архив-переписки"
+ignore="$B/.gitignore"
+if ! grep -Fxq 'архив-переписки/' "$ignore" 2>/dev/null; then
+  if [ -s "$ignore" ] && [ -n "$(tail -c 1 "$ignore")" ]; then printf '\n' >> "$ignore"; fi
+  printf '%s\n' 'архив-переписки/' >> "$ignore"
+fi
+if git -C "$B" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git -C "$B" ls-files -- архив-переписки/ | head
+fi
 [ -e "$B/правила.md" ] || sed "s#{{BOT_DIR}}#$B#g" ~/.local/share/telegram-agent/templates/rules.md > "$B/правила.md"
 grep -c '{{BOT_DIR}}' "$B/правила.md"   # должно быть 0
 ```
+Если `git ls-files` вывел файлы, скажи владельцу, что Git уже отслеживает переписку. Дай команду `git -C "$B" rm -r --cached -- архив-переписки/`, подставив полный путь к папке. Файлы останутся на диске. Если уже был push, переписка осталась на сервере Git в истории коммитов. Историю не переписывай.
+
 Шаблон ставь целиком, не сокращай и не пересказывай: в каждом пункте есть причина, без неё бот ведёт себя хуже.
 
 Telegram-правила в `CLAUDE.md` человека не дописывай: их получает только бот (см. «Как это устроено»). Если у главной папки нет `CLAUDE.md`, предложи человеку завести его: что в ней лежит и что без спроса не трогать. Его будут читать и бот, и обычные сессии.

@@ -370,11 +370,26 @@ def send_reply(token, owner, message):
 
 # ---------- архив переписки ----------
 
+def prepare_archive():
+    ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
+    rule = (ARCHIVE.name + "/").encode("utf-8")
+    with (ARCHIVE.parent / ".gitignore").open("a+b") as ignore:
+        fcntl.flock(ignore, fcntl.LOCK_EX)
+        ignore.seek(0)
+        rules = ignore.read()
+        if rule not in rules.splitlines():
+            if rules and not rules.endswith(b"\n"):
+                ignore.write(b"\n")
+            ignore.write(rule + b"\n")
+            ignore.flush()
+    ARCHIVE.mkdir(exist_ok=True, mode=0o700)
+
+
 def archive(who, text):
     """Дописать запись в архив-переписки/ГГГГ-ММ-ДД.md (местное время)."""
     try:
         now = datetime.now()
-        ARCHIVE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        prepare_archive()
         day = ARCHIVE / f"{now:%Y-%m-%d}.md"
         head = "" if day.exists() else f"# Переписка {now:%d.%m.%Y}\n"
         with day.open("a") as f:

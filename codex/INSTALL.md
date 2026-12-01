@@ -58,8 +58,18 @@ command -v codex > ~/.config/tg-codex/codex-path
 ```bash
 W=~/codex-agent
 mkdir -p "$W/дела" "$W/архив-переписки"
+ignore="$W/.gitignore"
+if ! grep -Fxq 'архив-переписки/' "$ignore" 2>/dev/null; then
+  if [ -s "$ignore" ] && [ -n "$(tail -c 1 "$ignore")" ]; then printf '\n' >> "$ignore"; fi
+  printf '%s\n' 'архив-переписки/' >> "$ignore"
+fi
+if git -C "$W" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git -C "$W" ls-files -- архив-переписки/ | head
+fi
 [ -e "$W/AGENTS.md" ] || cp ~/.local/share/telegram-agent/codex/AGENTS.md "$W/AGENTS.md"
 ```
+Если `git ls-files` вывел файлы, скажи владельцу, что Git уже отслеживает переписку. Дай команду `git -C "$W" rm -r --cached -- архив-переписки/`, подставив полный путь к папке. Файлы останутся на диске. Если уже был push, переписка осталась на сервере Git в истории коммитов. Историю не переписывай.
+
 Если в папке уже был свой `AGENTS.md`, не затирай его: допиши в конец содержимое `codex/AGENTS.md` (без первой строки-заголовка) под заголовком `## Telegram` и начни раздел строкой «Правила этого раздела — только для сообщений из Telegram. В обычной работе в терминале они не действуют». Покажи человеку, что добавил.
 
 ## Шаг 4. Служба
